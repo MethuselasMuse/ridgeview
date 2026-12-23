@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Great Circle Intersection Calculator</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="title-block">
+        <h1>Great Circle Intersection Calculator</h1>
+        <p class="subtitle">
+          Exact 3D unit-sphere vector intersections, initial azimuths, custom-colored GeoJSON export, and multi-box nexus plotting.
+        </p>
+      </div>
+
+      <div class="toolbar">
+        <div class="control-group" aria-label="Decimal precision">
+          <span class="control-label">Precision</span>
+          <div class="segmented-control" id="precisionControl">
+            <button type="button" class="precision-btn active" data-precision="5">5 dec</button>
+            <button type="button" class="precision-btn" data-precision="6">6 dec</button>
+            <button type="button" class="precision-btn" data-precision="8">8 dec</button>
+          </div>
+        </div>
+
+        <div class="control-group" aria-label="Upload and presets">
+          <span class="control-label">Input</span>
+          <div class="preset-group">
+            <button type="button" class="btn-upload" id="uploadBoxBtn">Upload GeoJSON Box(es)</button>
+            <button type="button" class="btn-upload-alt" id="togglePasteBtn">Paste GeoJSON</button>
+            <input
+              type="file"
+              id="geoJsonFileInput"
+              accept=".geojson,.json,application/geo+json,application/json"
+              multiple
+              hidden
+            />
+            <button type="button" class="btn-secondary preset-btn" data-preset="transatlantic">NYC–LON / TYO–GRU</button>
+            <button type="button" class="btn-secondary preset-btn" data-preset="equator">Equator / Meridian</button>
+            <button type="button" class="btn-secondary preset-btn" data-preset="antimeridian">Pacific Cross</button>
+            <button type="button" class="btn-ghost" id="clearBtn">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Paste GeoJSON Panel -->
+      <div id="pastePanel" class="paste-panel hidden">
+        <div class="paste-panel-header">
+          <label for="pasteGeoJsonInput">
+            Paste GeoJSON (<code>FeatureCollection</code>, <code>{ "features": [...] }</code>, <code>Feature</code>, or <code>Polygon</code>)
+          </label>
+          <button type="button" class="btn-ghost" id="closePasteBtn">Close</button>
+        </div>
+        <textarea
+          id="pasteGeoJsonInput"
+          rows="6"
+          placeholder='Paste GeoJSON here...'
+          spellcheck="false"
+        ></textarea>
+        <div class="paste-panel-actions">
+          <button type="button" class="btn-upload" id="loadPastedBtn">Load Pasted GeoJSON</button>
+          <button type="button" class="btn-ghost" id="clearPasteBtn">Clear Text</button>
+        </div>
+      </div>
+
+      <!-- Upload Status & Multi-Polygon Selector -->
+      <div id="uploadStatusBar" class="upload-status-bar hidden" role="status" aria-live="polite">
+        <span id="uploadStatusText"></span>
+        <div id="featureSelectorWrap" class="feature-selector-wrap hidden">
+          <label for="activeFeatureSelect">Inspecting:</label>
+          <select id="activeFeatureSelect"></select>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <!-- Great Circle 1 -->
+      <section class="card gc-card" data-gc="1">
+        <div class="card-header">
+          <div class="card-title-row">
+            <span class="gc-dot" id="gcDot1"></span>
+            <h2>Great Circle 1</h2>
+          </div>
+          <span class="badge-muted">Points A &rarr; B</span>
+        </div>
+
+        <div class="input-stack">
+          <div class="field">
+            <label for="ptA">Point A (lat, lng)</label>
+            <input
+              type="text"
+              id="ptA"
+              placeholder="e.g. 40.7128, -74.0060"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <span class="field-hint" id="hintA"></span>
+          </div>
+
+          <div class="field">
+            <label for="ptB">Point B (lat, lng)</label>
+            <input
+              type="text"
+              id="ptB"
+              placeholder="e.g. 51.5074, -0.1278"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <span class="field-hint" id="hintB"></span>
+          </div>
+        </div>
+
+        <div class="azimuth-box" id="azimuth1">
+          <span class="azimuth-label">Initial Azimuth (A &rarr; B)</span>
+          <span class="azimuth-empty">&mdash;</span>
+        </div>
+
+        <div class="geojson-actions">
+          <button type="button" class="btn-geojson" id="copyGeoJson1" disabled>
+            Copy GC1 GeoJSON (5&deg; step)
+          </button>
+
+          <div class="color-picker-wrap">
+            <label class="btn-color-picker" for="colorInput1">
+              <span class="color-swatch" id="colorSwatch1"></span>
+              <span class="color-picker-label">GeoJSON Color</span>
+              <span class="color-hex" id="colorHex1">#3b82f6</span>
+            </label>
+            <input
+              type="color"
+              id="colorInput1"
+              class="native-color-input"
+              value="#3b82f6"
+              aria-label="Great Circle 1 GeoJSON color"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- Great Circle 2 -->
+      <section class="card gc-card" data-gc="2">
+        <div class="card-header">
+          <div class="card-title-row">
+            <span class="gc-dot" id="gcDot2"></span>
+            <h2>Great Circle 2</h2>
+          </div>
+          <span class="badge-muted">Points C &rarr; D</span>
+        </div>
+
+        <div class="input-stack">
+          <div class="field">
+            <label for="ptC">Point C (lat, lng)</label>
+            <input
+              type="text"
+              id="ptC"
+              placeholder="e.g. 35.6762, 139.6503"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <span class="field-hint" id="hintC"></span>
+          </div>
+
+          <div class="field">
+            <label for="ptD">Point D (lat, lng)</label>
+            <input
+              type="text"
+              id="ptD"
+              placeholder="e.g. -23.5505, -46.6333"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <span class="field-hint" id="hintD"></span>
+          </div>
+        </div>
+
+        <div class="azimuth-box" id="azimuth2">
+          <span class="azimuth-label">Initial Azimuth (C &rarr; D)</span>
+          <span class="azimuth-empty">&mdash;</span>
+        </div>
+
+        <div class="geojson-actions">
+          <button type="button" class="btn-geojson" id="copyGeoJson2" disabled>
+            Copy GC2 GeoJSON (5&deg; step)
+          </button>
+
+          <div class="color-picker-wrap">
+            <label class="btn-color-picker" for="colorInput2">
+              <span class="color-swatch" id="colorSwatch2"></span>
+              <span class="color-picker-label">GeoJSON Color</span>
+              <span class="color-hex" id="colorHex2">#eab308</span>
+            </label>
+            <input
+              type="color"
+              id="colorInput2"
+              class="native-color-input"
+              value="#eab308"
+              aria-label="Great Circle 2 GeoJSON color"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- Results -->
+      <section class="card results-card">
+        <div class="results-header">
+          <div>
+            <h2>Intersections</h2>
+            <p class="results-sub">Two distinct great circles always intersect at a pair of antipodal points.</p>
+          </div>
+          <button type="button" class="btn-primary" id="copyBothGeoJson" disabled>
+            Copy Both Circles GeoJSON
+          </button>
+        </div>
+
+        <div id="resultsContainer" class="results-body">
+          <div class="status-empty">
+            Enter four valid <code>(lat, lng)</code> coordinates, pick a preset, or upload/paste GeoJSON box(es) above.
+          </div>
+        </div>
+
+        <div class="nexus-footer">
+          <button type="button" class="btn-nexus" id="showNexusBtn" disabled>
+            Show Box with Nexus
+          </button>
+        </div>
+	<div id="nexusMapPanel" class="nexus-map-panel hidden">
+          <div class="nexus-map-header">
+            <div class="nexus-legend">
+              <span class="legend-item"><span class="legend-swatch swatch-red"></span>Uploaded Box(es)</span>
+              <span class="legend-item"><span class="legend-swatch swatch-yellow"></span>Long-Axis Extensions &amp; Nexus</span>
+            </div>
+            <div class="nexus-map-actions">
+              <span id="nexusDistanceReadout" class="nexus-distance"></span>
+              <button type="button" class="btn-secondary" id="copyMapBtn">Copy Map PNG</button>
+              <button type="button" class="btn-secondary" id="saveMapBtn">Save Map PNG</button>
+            </div>
+          </div>
+          <div id="nexusMap" class="nexus-map"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
